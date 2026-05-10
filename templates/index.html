@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EV Charging Locator & Booking</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <nav class="navbar">
+        <div class="logo">⚡ EV ChargeNet</div>
+        <ul class="nav-links">
+            <li><a href="#" onclick="showPage('map-page')" class="active">Map</a></li>
+            <li><a href="#" onclick="showPage('my-bookings-page')">My Bookings</a></li>
+            <li><a href="#" onclick="showPage('admin-page')">Admin</a></li>
+        </ul>
+    </nav>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container"></div>
+
+    <main class="content">
+        <!-- 1. Home / Map Page -->
+        <section id="map-page" class="page active">
+            <div class="map-container">
+                <div id="map"></div>
+            </div>
+            <div class="sidebar">
+                <h2>Nearby Stations</h2>
+                <div id="stations-list">
+                    <!-- Skeleton loading -->
+                    <div class="skeleton-card"></div>
+                    <div class="skeleton-card"></div>
+                    <div class="skeleton-card"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. Station Detail Page -->
+        <section id="station-detail-page" class="page">
+            <button class="back-btn" onclick="showPage('map-page')">← Back to Map</button>
+            <div class="station-detail-card">
+                <h1 id="detail-name">Station Name</h1>
+                
+                <div class="metrics-grid">
+                    <div class="metric">
+                        <span class="label">Available Slots</span>
+                        <span class="value" id="detail-slots">0/0</span>
+                    </div>
+                    <div class="metric">
+                        <span class="label">Est. Wait Time</span>
+                        <span class="value" id="detail-wait">0 mins</span>
+                    </div>
+                    <div class="metric">
+                        <span class="label">Current Price</span>
+                        <span class="value" id="detail-price">$0/kWh</span>
+                    </div>
+                </div>
+
+                <div class="live-occupancy">
+                    <h3>Live Occupancy</h3>
+                    <div class="occupancy-bar">
+                        <div class="occupancy-fill" id="detail-occupancy-fill"></div>
+                    </div>
+                </div>
+
+                <div class="slot-grid" id="detail-slot-grid">
+                    <!-- Dynamic slots -->
+                </div>
+
+                <div class="battery-checker">
+                    <h3>Range Safety Check</h3>
+                    <div class="input-group">
+                        <input type="number" id="current-battery" placeholder="Battery %">
+                        <input type="number" id="car-range" placeholder="Max Range (km)">
+                        <button onclick="checkRange()">Check Safety</button>
+                    </div>
+                    <div id="range-alert" class="alert hidden"></div>
+                </div>
+
+                <button class="primary-btn glow" onclick="showBookingForm()">Book Now</button>
+            </div>
+        </section>
+
+        <!-- 3. Slot Booking Page -->
+        <section id="booking-page" class="page">
+            <button class="back-btn" onclick="showPage('station-detail-page')">← Back</button>
+            <div class="booking-form-card">
+                <h2>Book a Slot at <span id="booking-station-name"></span></h2>
+                <form id="booking-form" onsubmit="submitBooking(event)">
+                    <input type="hidden" id="book-station-id">
+                    <div class="form-group">
+                        <label>Name</label>
+                        <input type="text" id="book-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Vehicle Number</label>
+                        <input type="text" id="book-vehicle" required placeholder="e.g. EV-1234">
+                    </div>
+                    <div class="form-group">
+                        <label>Charger Preference</label>
+                        <select id="book-charger" required>
+                            <!-- populated dynamically -->
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Time Slot</label>
+                        <select id="book-time" required>
+                            <option value="Now">Now (Next 30 mins)</option>
+                            <option value="+30m">+30 Mins</option>
+                            <option value="+1h">+1 Hour</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="primary-btn">Confirm Booking</button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Booking Confirmation -->
+        <section id="confirmation-page" class="page">
+            <div class="confirmation-card slide-up">
+                <h2>Booking Confirmed! 🎉</h2>
+                <div class="conf-details">
+                    <p>Booking ID: <strong id="conf-id" class="neon-text"></strong></p>
+                    <p>Station: <span id="conf-station"></span></p>
+                    <p>Time: <span id="conf-time"></span></p>
+                </div>
+                <div class="countdown-timer">
+                    <p>Time until your slot:</p>
+                    <div id="timer" class="neon-text timer-display">30:00</div>
+                </div>
+                <button class="primary-btn" onclick="showPage('my-bookings-page')">View My Bookings</button>
+            </div>
+        </section>
+
+        <!-- 4. My Bookings Page -->
+        <section id="my-bookings-page" class="page">
+            <div class="lookup-card">
+                <h2>Find Your Bookings</h2>
+                <div class="input-group">
+                    <input type="text" id="lookup-vehicle" placeholder="Enter Vehicle Number">
+                    <button onclick="lookupBookings()">Search</button>
+                </div>
+            </div>
+            <div id="bookings-list" class="bookings-grid">
+                <!-- Bookings rendered here -->
+            </div>
+        </section>
+
+        <!-- 5. Admin Dashboard -->
+        <section id="admin-page" class="page">
+            <div id="admin-login" class="admin-login">
+                <h2>Admin Access</h2>
+                <input type="password" id="admin-pwd" placeholder="Password">
+                <button onclick="checkAdmin()">Login</button>
+            </div>
+            
+            <div id="admin-dashboard" class="hidden">
+                <h2>Admin Dashboard</h2>
+                
+                <div class="admin-grid">
+                    <div class="admin-table-card">
+                        <h3>Stations Management</h3>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Slots</th>
+                                    <th>Status</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-stations-tbody">
+                                <!-- dynamic -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="admin-chart-card">
+                        <h3>Bookings per Station</h3>
+                        <canvas id="bookingsChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="add-station-card">
+                    <h3>Add New Station</h3>
+                    <form id="add-station-form" onsubmit="addStation(event)">
+                        <input type="text" id="new-st-name" placeholder="Name" required>
+                        <input type="number" step="0.0001" id="new-st-lat" placeholder="Latitude" required>
+                        <input type="number" step="0.0001" id="new-st-lng" placeholder="Longitude" required>
+                        <input type="number" id="new-st-slots" placeholder="Total Slots" required>
+                        <input type="text" id="new-st-chargers" placeholder="Charger Types (e.g. Fast)" required>
+                        <button type="submit">Add Station</button>
+                    </form>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/static/app.js"></script>
+</body>
+</html>

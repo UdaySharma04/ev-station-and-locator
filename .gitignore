@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+charging_stations.db
+.env
+venv/
+env/
